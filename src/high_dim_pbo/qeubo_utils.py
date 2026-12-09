@@ -166,6 +166,11 @@ def corrupt_obj_vals(obj_vals, noise_type, noise_level):
                 corrupted_obj_vals[i, 1] = obj_vals[i, 0]
     return corrupted_obj_vals
 
+#modelo_restriccion = Info_Gain_AF(model=model,mode="Entropy",)
+
+#def restriccion(x):
+    # x tiene forma (d,) para restricciones intra-point
+    return modelo_restriccion(x.unsqueeze(0)).squeeze() - 1.0 
 
 def optimize_acqf_and_get_suggested_query(
     acq_func: AcquisitionFunction,
@@ -173,15 +178,20 @@ def optimize_acqf_and_get_suggested_query(
     batch_size: int,
     num_restarts: int,
     raw_samples: int,
+    ic_generator: None,
+    nonlinear_inequality_constraints: Optional[Tensor] = None,
     batch_initial_conditions: Optional[Tensor] = None,
-    batch_limit: Optional[int] = 2,
+    batch_limit: Optional[int] = 1,
     init_batch_limit: Optional[int] = 30,
 ) -> Tensor:
     """Optimizes the acquisition function and returns the (approximate) optimum."""
 
+    print("num_restarts:", num_restarts, "raw_samples:", raw_samples, "q:", batch_size)
     candidates, acq_values = optimize_acqf(
         acq_function=acq_func,
         bounds=bounds,
+        ic_generator=ic_generator,
+        nonlinear_inequality_constraints=nonlinear_inequality_constraints,
         q=batch_size,
         num_restarts=num_restarts,
         raw_samples=raw_samples,
@@ -191,7 +201,7 @@ def optimize_acqf_and_get_suggested_query(
             "init_batch_limit": init_batch_limit,
             "maxiter": 100,
             "nonnegative": False,
-            "method": "L-BFGS-B",
+            "method": "SLSQP",
         },
         return_best_only=False,
     )
@@ -304,7 +314,9 @@ def post_mean_max(model,
                                                      bounds,
                                                      num_points,
                                                      num_restarts,
-                                                     raw_samples)
+                                                     raw_samples,
+                                                     ic_generator=None,
+                                                     nonlinear_inequality_constraints=None,)
     obj_val_at_max_post_mean_func = obj_func(post_max).item()
     return obj_val_at_max_post_mean_func
 

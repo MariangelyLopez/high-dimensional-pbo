@@ -10,6 +10,7 @@ from botorch.sampling import SobolQMCNormalSampler
 import scipy
 import os
 from wrappers import BenchmarkWrapper
+from info_utils import check_pair, random_pair_baseline
 from qeubo_utils import (
     generate_initial_data,
     fit_model,
@@ -20,6 +21,7 @@ from qeubo_utils import (
     post_mean_max,
     get_acquisition_function,
 )
+from info_gain_acq_func import Info_Gain_AF
 scipy.histogram = np.histogram
 
 
@@ -32,7 +34,7 @@ parser.add_argument(
     "--info_gain_mode",
     type=str,
     default="entropy",
-    choices=["entropy", "imbalance", "practical_mi"],
+    choices=["entropy", "imbalance", "practical_mi", "eubo" ,"mi_eubo"],
     help="Mode for Info_Gain_AF (entropy, imbalance, practical_mi)",
 )
 parser.add_argument("--lambda_snr", type=float, default=1.0, help="Weight lambda for SNR in practical_mi mode")
@@ -46,6 +48,9 @@ np.random.seed(args.seed)
 BENCHMARK_SELECTION = args.dataset
 # Instantiate the dynamic wrapper
 obj_wrapper = BenchmarkWrapper(BENCHMARK_SELECTION, guacamol_task_id="adip")
+
+baseline = random_pair_baseline(obj_wrapper.bounds, on_sphere=True)
+baseline_median = baseline.median().item()
 
 def run_clean_bo_experiment():
     group_name = f"{obj_wrapper.display_name}_{args.acq_func}_{args.kernel}"
@@ -80,6 +85,7 @@ def run_clean_bo_experiment():
             "num_test_points": 1000,
             "kernel": args.kernel , #alternatives are spherical or other of choice
             "seed": args.seed,
+            "baseline_pair_angle": baseline.median().item(),
         }
     )
     
@@ -101,6 +107,7 @@ def run_clean_bo_experiment():
     #best initial utility found by random guessing
     best_initial_utility = obj_vals.max().item()
     wandb.log({"iteration": 0, "max_utility_found": best_initial_utility})
+    wandb.log({"baseline_pair_angle": baseline.median().item()})
     print(f"Best initial utility from random queries: {best_initial_utility:.4f}")
 
     # Bayesian Optimization Loop
@@ -119,6 +126,34 @@ def run_clean_bo_experiment():
             adam_epochs=cfg.adam_epochs,
             kernel = cfg.kernel
         )
+
+        modelo_restriccion = Info_Gain_AF(model=model,mode="entropy",)
+
+        def restriccion(x):
+        # x tiene forma (d,) para restricciones intra-point
+            return modelo_restriccion(x.unsqueeze(0)).squeeze() - 0.99
+
+        def muestrear_pares_factibles(n, bounds, umbral=0.99, max_intentos=200, lote=20_000):
+            d = bounds.shape[1]
+            factibles, total = [], 0
+            for _ in range(max_intentos):
+                x = bounds[0] + (bounds[1] - bounds[0]) * torch.rand(
+                    lote, 2, d, dtype=bounds.dtype, device=bounds.device
+                )                                               # (lote, 2, d)
+                with torch.no_grad():
+                    ok = modelo_restriccion(x).reshape(-1) - umbral >= 0   # (lote,)
+                factibles.append(x[ok])
+                total += ok.sum().item()
+                if total >= n:
+                    break
+            if total < n:
+                raise RuntimeError(f"Solo {total} pares factibles de {n}. Baja el umbral o cambia de estrategia.")
+            return torch.cat(factibles)[:n]                     # (n, 2, d)
+
+
+        def mi_ic_generator(acq_function, bounds, q, num_restarts, raw_samples, **kwargs):
+            assert q == 2, "Este generador es solo para pares (q=2)"
+            return muestrear_pares_factibles(num_restarts, bounds)   # (num_restarts, 2, d)
 
         # learned RBF hyperparameters
         if cfg.kernel == "RBF":
@@ -157,6 +192,8 @@ def run_clean_bo_experiment():
         new_query = optimize_acqf_and_get_suggested_query(
             acq_func=acq_func,
             bounds=obj_wrapper.bounds, # <
+            ic_generator=mi_ic_generator,
+            nonlinear_inequality_constraints=[(restriccion, False)],
             batch_size=cfg.num_alternatives,
             num_restarts=cfg.acqf_restarts,       
             raw_samples=cfg.acqf_raw_samples,    
@@ -173,6 +210,8 @@ def run_clean_bo_experiment():
 
         # Log to Weights & Biases
         current_max_utility = obj_vals.max().item()
+        angle, ok = check_pair(new_query, obj_wrapper.bounds.shape[-1])
+
         print(f"Max Utility Found So Far: {current_max_utility:.4f}")
         print(f"True Utility at GP's Max Mean: {posterior_max:.4f}")
         print(f"Regret of Mean Posterior argmax: {regret:.4f}")
@@ -180,6 +219,7 @@ def run_clean_bo_experiment():
 
         wandb.log({
             "iteration": current_step,
+            "pair_angle": angle, "pair_ok": int(ok),
             "max_utility_found in queries": current_max_utility,
             "true_utility_at_post_mean": posterior_max,
             "model_final_elbo": end_elbo,

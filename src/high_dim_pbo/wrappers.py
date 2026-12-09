@@ -1,5 +1,6 @@
 import torch
 from botorch.test_functions.synthetic import Hartmann
+from test_funcs import (Rastrigin, Ackley, Alpine02, Michalewicz,Salomon,Schwefel22,Step)
 
 class BenchmarkWrapper:
     def __init__(self, benchmark_name, **kwargs):
@@ -57,6 +58,50 @@ class BenchmarkWrapper:
             self.benchmark = "analytic_internal" 
             self.display_name = "Alpine1"
             self.max = 0
+
+        elif benchmark_name == "Rastrigin":
+            self.benchmark = Rastrigin(dim=8)
+            self.dim = 8
+            self.display_name = "Rastrigin"
+            self.max = 0.0
+
+        elif benchmark_name == "Ackley":
+            self.benchmark = Ackley(dim=20)
+            self.dim = 20
+            self.display_name = "Ackley"
+            self.max = 0.0
+
+        elif benchmark_name == "Alpine02":
+            self.benchmark = Alpine02(dim=2)
+            self.dim = 2
+            self.display_name = "Alpine2"
+            self.max = 6.12950389113
+
+        elif benchmark_name == "Michalewicz":
+            self.benchmark = Michalewicz(dim=2)
+            self.dim = 2
+            self.display_name = "Michalewicz"
+            self.max = 1.8013
+
+        elif benchmark_name == "Salomon":
+            self.benchmark = Salomon(dim=8)
+            self.dim = 8
+            self.display_name = "Salomon"
+            self.max = 0.0
+
+        elif benchmark_name == "Schwefel22":
+            self.benchmark == Schwefel22(dim=8)
+            self.dim = 8
+            self.display_name = "Schwefel22"
+            self.max = 0.0
+
+        elif benchmark_name == "Step":
+            self.benchmark == Step(dim=20)
+            self.dim = 20
+            self.display_name = "Step"
+            self.max = -0.25 * self.dim
+
+        
         else:
             raise ValueError(f"Unknown benchmark: {benchmark_name}")
             
@@ -103,7 +148,83 @@ class BenchmarkWrapper:
                 y_tensor = -torch.abs(X_unnorm * torch.sin(X_unnorm) + 0.1 * X_unnorm).sum(dim=-1)
                 
             return y_tensor.to(torch.float64)
+
+        elif self.name == "Alpine02":
+    # Scale X from [0, 1] to [0, 10]
+            X_unnorm = 10.0 * X_tensor
+
+            with torch.no_grad():
+                y_tensor = -(torch.sqrt(X_unnorm) * torch.sin(X_unnorm)).prod(dim=-1)
+            return y_tensor.to(torch.float64)
+
+        elif self.name == "Ackley":
+    # Scale X from [0, 1] to [-10, 30]
+            X_unnorm = 40.0 * X_tensor - 10.0
+            a, b, c = 20.0, 0.2, 2.0 * torch.pi
+
+            with torch.no_grad():
+                term1 = -a * torch.exp(-b * torch.sqrt((X_unnorm ** 2).mean(dim=-1)))
+                term2 = -torch.exp(torch.cos(c * X_unnorm).mean(dim=-1))
+                f = term1 + term2 + a + torch.e
+                y_tensor = -f
+
+            return y_tensor.to(torch.float64)
         
+        elif self.name == "Rastrigin":
+            lb = torch.tensor([-5., -5., -2., -2., -5., -5., -2., -2.],
+                      device=X_tensor.device, dtype=X_tensor.dtype)
+            ub = torch.tensor([2., 2., 5., 5., 2., 2., 5., 5.],
+                      device=X_tensor.device, dtype=X_tensor.dtype)
+            X_unnorm = lb + (ub - lb) * X_tensor          # [0,1] -> bounds por dimensión
+
+            with torch.no_grad():
+                f = 10.0 * X_unnorm.shape[-1] + (
+                X_unnorm ** 2 - 10.0 * torch.cos(2.0 * torch.pi * X_unnorm)
+                    ).sum(dim=-1)
+                y_tensor = -f
+
+            return y_tensor.to(torch.float64)
+
+        elif self.name == "Michalewicz":
+            m = 10.0
+            X_unnorm = torch.pi * X_tensor                # [0,1] -> [0, pi]
+            i = torch.arange(1, X_tensor.shape[-1] + 1, device=X_tensor.device, dtype=X_tensor.dtype)
+
+            with torch.no_grad():
+                f = -(torch.sin(X_unnorm) * torch.sin(i * X_unnorm ** 2 / torch.pi) ** (2 * m)).sum(dim=-1)
+                y_tensor = -f                             # negate for maximization
+
+            return y_tensor.to(torch.float64)
+
+        elif self.name == "Salomon":
+        # Scale X from [0, 1] to [-100, 50]
+            X_unnorm = 150.0 * X_tensor - 100.0
+
+            with torch.no_grad():
+                r = torch.sqrt((X_unnorm ** 2).sum(dim=-1))
+                y_tensor = -(1 - torch.cos(2 * torch.pi * r) + 0.1 * r)
+
+            return y_tensor.to(torch.float64)
+
+        elif self.name == "Schwefel22":
+            # Scale X from [0, 1] to [-5, 10]
+                    X_unnorm = 15.0 * X_tensor - 5.0
+        
+                    with torch.no_grad():
+                        a = X_unnorm.abs()
+                    y_tensor = -(a.sum(dim=-1) + a.prod(dim=-1))
+        
+                    return y_tensor.to(torch.float64)
+
+        elif self.name == "Step":
+    # Scale X from [0, 1] to [-5, 5]
+            X_unnorm = 10.0 * X_tensor - 5.0
+
+            with torch.no_grad():
+                y_tensor = -((torch.floor(X_unnorm) + 0.5) ** 2).sum(dim=-1)
+
+            return y_tensor.to(torch.float64)
+
         elif self.name == "svm":
             with torch.no_grad():
                 # evaluate_true returns raw RMSE. Negate it for BoTorch maximization.

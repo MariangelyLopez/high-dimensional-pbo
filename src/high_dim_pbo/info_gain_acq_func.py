@@ -19,6 +19,7 @@ from botorch.acquisition import AcquisitionFunction
 from botorch.models.model import Model
 from botorch.utils.transforms import t_batch_mode_transform
 from torch import Tensor
+from info_utils import compute_norm_stats
 
 
 class Info_Gain_AF(AcquisitionFunction):
@@ -59,16 +60,17 @@ class Info_Gain_AF(AcquisitionFunction):
         mode: str = "entropy",
         lambda_snr: float = 1.0,
         eps: float = 1e-7,
+        beta : float = 20,
     ) -> None:
         super().__init__(model=model)
-        valid_modes = {"entropy", "imbalance", "practical_mi"}
+        valid_modes = {"entropy", "imbalance", "practical_mi","eubo", "mi_eubo"}
         if mode not in valid_modes:
             raise ValueError(f"mode must be one of {valid_modes}, got '{mode}'")
         if lambda_snr < 0:
             raise ValueError(f"lambda_snr must be non-negative, got {lambda_snr}")
-
         self.mode = mode
         self.eps = eps
+        self.beta = beta
         self.register_buffer("lambda_snr", torch.tensor(lambda_snr, dtype=torch.float64))
 
     @t_batch_mode_transform()
@@ -119,6 +121,22 @@ class Info_Gain_AF(AcquisitionFunction):
         # Normal CDF using erf for stable gradients: Phi(z) = 0.5 * (1 + erf(z / sqrt(2)))
         p = 0.5 * (1.0 + torch.erf(z / math.sqrt(2.0)))
         p = torch.clamp(p, min=self.eps, max=1.0 - self.eps)
+
+        if self.mode in ("eubo", "mi_eubo"):
+            s = torch.sqrt(v)
+            a = m / s
+            Phi = 0.5 * (1.0 + torch.erf(a / math.sqrt(2.0)))
+            phi = torch.exp(-0.5 * a ** 2) / math.sqrt(2.0 * math.pi)
+            eubo = (mu[..., 1] + m * Phi + s * phi) / 10
+            entropy = -p * torch.log2(p) - (1.0 - p) * torch.log2(1.0 - p)
+            imbalance = -((p - 0.5) ** 2)
+
+            if self.mode == "eubo":
+                return eubo
+            # híbrido: practical_mi + beta * EUBO
+            lambda_snr = self.lambda_snr.to(dtype=X.dtype, device=X.device)
+            # mi_term = -(m ** 2) / (v + 1) + lambda_snr * torch.log1p(v)
+            return self.beta * entropy + eubo
 
         if self.mode == "entropy":
             # Binary entropy in bits: H(p) = -p log2(p) - (1-p) log2(1-p)
