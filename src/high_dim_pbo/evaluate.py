@@ -133,7 +133,7 @@ def run_clean_bo_experiment():
         # x tiene forma (d,) para restricciones intra-point
             return modelo_restriccion(x.unsqueeze(0)).squeeze() - 0.99
 
-        def muestrear_pares_factibles(n, bounds, umbral=0.99, max_intentos=200, lote=20_000):
+        def muestrear_pares_factibles(n, bounds, umbral=0.99, max_intentos=2000, lote=256):
             d = bounds.shape[1]
             factibles, total = [], 0
             for _ in range(max_intentos):
