@@ -60,8 +60,8 @@ class BenchmarkWrapper:
             self.max = 0
 
         elif benchmark_name == "Rastrigin":
-            self.benchmark = Rastrigin(dim=8)
-            self.dim = 8
+            self.benchmark = Rastrigin(dim=20)
+            self.dim = 20
             self.display_name = "Rastrigin"
             self.max = 0.0
 
@@ -171,16 +171,28 @@ class BenchmarkWrapper:
             return y_tensor.to(torch.float64)
         
         elif self.name == "Rastrigin":
-            lb = torch.tensor([-5., -5., -2., -2., -5., -5., -2., -2.],
-                      device=X_tensor.device, dtype=X_tensor.dtype)
-            ub = torch.tensor([2., 2., 5., 5., 2., 2., 5., 5.],
-                      device=X_tensor.device, dtype=X_tensor.dtype)
-            X_unnorm = lb + (ub - lb) * X_tensor          # [0,1] -> bounds por dimensión
+
+            dim = X_tensor.shape[-1]
+
+            lb = torch.full(
+                (dim,), -5.12,
+                device=X_tensor.device,
+                dtype=X_tensor.dtype)
+
+            ub = torch.full(
+                (dim,), 5.12,
+                device=X_tensor.device,
+                dtype=X_tensor.dtype)
+
+    # Desnormalización [0,1] -> [-5.12,5.12]
+            X_unnorm = lb + (ub - lb) * X_tensor
 
             with torch.no_grad():
-                f = 10.0 * X_unnorm.shape[-1] + (
-                X_unnorm ** 2 - 10.0 * torch.cos(2.0 * torch.pi * X_unnorm)
-                    ).sum(dim=-1)
+
+                f = 10.0 * dim + (X_unnorm**2
+                                  - 10.0 * torch.cos(2.0 * torch.pi * X_unnorm)
+                                  ).sum(dim=-1)
+
                 y_tensor = -f
 
             return y_tensor.to(torch.float64)

@@ -3669,13 +3669,20 @@ class Quadratic(TestFunction):
 
 
 class Rastrigin(TestFunction):
-    def __init__(self, dim=8):
-        assert dim == 8
+    def __init__(self, dim=20):
+        #assert dim == 20
         super(Rastrigin, self).__init__(dim)
-        self.bounds = lzip([-5, -5, -2, -2, -5, -5, -2, -2], [2, 2, 5, 5, 2, 2, 5, 5])
-        self.min_loc = [0] * self.dim
+
+        self.bounds = lzip(
+            [-5.12] * dim,
+            [5.12] * dim
+        )
+
+        self.min_loc = [0] * dim
         self.fmin = 0
-        self.fmax = 280.61197450173
+        self.fmax = 10 * dim + sum(
+            [5.12**2 + 10] * dim
+        )
 
     def do_evaluate(self, x):
         return 10 * self.dim + sum(x ** 2 - 10 * cos(2 * pi * x))
