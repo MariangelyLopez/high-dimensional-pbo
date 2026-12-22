@@ -315,8 +315,9 @@ def post_mean_max(model,
                                                      num_points,
                                                      num_restarts,
                                                      raw_samples,
-                                                     ic_generator=None,
-                                                     nonlinear_inequality_constraints=None,)
+                                                     #ic_generator=None,
+                                                     #nonlinear_inequality_constraints=None,
+                                                    )
     obj_val_at_max_post_mean_func = obj_func(post_max).item()
     return obj_val_at_max_post_mean_func
 
