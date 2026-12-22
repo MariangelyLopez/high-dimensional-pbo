@@ -192,8 +192,8 @@ def run_clean_bo_experiment():
         new_query = optimize_acqf_and_get_suggested_query(
             acq_func=acq_func,
             bounds=obj_wrapper.bounds, # <
-            ic_generator=mi_ic_generator,
-            nonlinear_inequality_constraints=[(restriccion, False)],
+            #ic_generator=mi_ic_generator,
+            #nonlinear_inequality_constraints=[(restriccion, False)],
             batch_size=cfg.num_alternatives,
             num_restarts=cfg.acqf_restarts,       
             raw_samples=cfg.acqf_raw_samples,    
