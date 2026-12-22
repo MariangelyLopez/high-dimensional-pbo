@@ -136,7 +136,7 @@ class Info_Gain_AF(AcquisitionFunction):
             # híbrido: practical_mi + beta * EUBO
             lambda_snr = self.lambda_snr.to(dtype=X.dtype, device=X.device)
             # mi_term = -(m ** 2) / (v + 1) + lambda_snr * torch.log1p(v)
-            return self.beta * entropy + eubo
+            return lambda_snr * entropy + eubo
 
         if self.mode == "entropy":
             # Binary entropy in bits: H(p) = -p log2(p) - (1-p) log2(1-p)
