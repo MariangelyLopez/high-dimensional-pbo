@@ -60,7 +60,7 @@ class Info_Gain_AF(AcquisitionFunction):
         mode: str = "entropy",
         lambda_snr: float = 1.0,
         eps: float = 1e-7,
-        beta : float = 20,
+        beta : float = 5,
     ) -> None:
         super().__init__(model=model)
         valid_modes = {"entropy", "imbalance", "practical_mi","eubo", "mi_eubo"}
