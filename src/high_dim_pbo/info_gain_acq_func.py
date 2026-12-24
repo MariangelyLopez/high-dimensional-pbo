@@ -127,7 +127,7 @@ class Info_Gain_AF(AcquisitionFunction):
             a = m / s
             Phi = 0.5 * (1.0 + torch.erf(a / math.sqrt(2.0)))
             phi = torch.exp(-0.5 * a ** 2) / math.sqrt(2.0 * math.pi)
-            eubo = (mu[..., 1] + m * Phi + s * phi) / 10
+            eubo = (mu[..., 1] + m * Phi + s * phi)
             entropy = -p * torch.log2(p) - (1.0 - p) * torch.log2(1.0 - p)
             imbalance = -((p - 0.5) ** 2)
 
