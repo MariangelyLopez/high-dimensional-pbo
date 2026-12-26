@@ -66,8 +66,8 @@ class BenchmarkWrapper:
             self.max = 0.0
 
         elif benchmark_name == "Ackley":
-            self.benchmark = Ackley(dim=50)
-            self.dim = 50
+            self.benchmark = Ackley(dim=100)
+            self.dim = 100
             self.display_name = "Ackley"
             self.max = 0.0
 
