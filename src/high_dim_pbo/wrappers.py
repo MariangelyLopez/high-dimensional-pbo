@@ -90,8 +90,8 @@ class BenchmarkWrapper:
             self.max = 0.0
 
         elif benchmark_name == "Schwefel22":
-            self.benchmark == Schwefel22(dim=8)
-            self.dim = 8
+            self.benchmark == Schwefel22(dim=50)
+            self.dim = 50
             self.display_name = "Schwefel22"
             self.max = 0.0
 
